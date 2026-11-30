@@ -4,8 +4,8 @@ document.addEventListener("DOMContentLoaded", () => {
         return;
     }
 
-    // https://script.google.com/macros/s/AKfycbyak2AeD15eNLF_m-LhjENDOxStgt088gbiUmJ3ZrT3t0-d3k2_ehSmFsDEjU03fWXz/exec
-    const GOOGLE_SCRIPT_URL = "https://google.com";
+    // Ссылка на ваш веб-скрипт Google Таблицы:
+    const GOOGLE_SCRIPT_URL = "https://script.google.com/macros/s/AKfycbyak2AeD15eNLF_m-LhjENDOxStgt088gbiUmJ3ZrT3t0-d3k2_ehSmFsDEjU03fWXz/exec";
 
     let currentQuestionIndex = 0;
     let score = 0;
