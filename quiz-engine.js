@@ -5,7 +5,7 @@ document.addEventListener("DOMContentLoaded", () => {
     }
 
     // Ссылка на ваш веб-скрипт Google Таблицы:
-    const GOOGLE_SCRIPT_URL = "https://google.com";
+    const GOOGLE_SCRIPT_URL = "https://script.google.com/macros/s/AKfycbwgckxdAeXDNEm4g_MMnVAxT9XPKbH4u7Bz53yhuz0KCfnJkc8f9cV5LqUPKxa9oF9d/exec";
 
     let currentQuestionIndex = 0;
     let score = 0;
