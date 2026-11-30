@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Тест: Насколько хорошо вы знаете географию?</title>
+    <meta name="description" content="Пройдите онлайн-тест по географии и узнайте свой уровень эрудиции.">
+    <link rel="stylesheet" href="../style.css">
+</head>
+<body>
+    <div class="container">
+        <header>
+            <a href="../index.html">← Все тесты</a>
+        </header>
+
+        <main>
+            <h1>Насколько хорошо вы знаете географию?</h1>
+
+            <!-- Верхний рекламный блок -->
+            <div id="ad-top" class="ad-container"></div>
+
+            <!-- Стартовый экран (ввод данных ученика) -->
+            <div id="start-box" class="start-box">
+                <label for="student-input" class="input-label">Укажите вашу фамилию, имя и класс:</label>
+                <input type="text" id="student-input" class="text-input" placeholder="Например: Иванов Иван, 4 «В»">
+                <p id="input-error" class="error-msg hidden">Пожалуйста, введите фамилию, имя и класс перед началом.</p>
+                <button id="start-btn" class="btn-primary">Начать тест</button>
+            </div>
+
+            <!-- Блок прохождения теста (скрыт до ввода имени) -->
+            <div id="quiz-box" class="hidden">
+                <div id="progress" class="progress">Вопрос 1 из 3</div>
+                <h2 id="question-text">Загрузка вопроса...</h2>
+                <div id="options-container" class="options-list"></div>
+                
+                <!-- Средний рекламный блок (между ответами и кнопкой "Далее") -->
+                <div id="ad-bottom" class="ad-container"></div>
+                
+                <button id="next-btn" class="btn-primary hidden">Следующий вопрос</button>
+            </div>
+
+            <!-- Блок результатов (скрыт до конца теста) -->
+            <div id="result-box" class="hidden">
+                <h2>Тест завершен!</h2>
+                <p id="score-text" style="font-size: 1.2rem; margin-bottom: 15px;"></p>
+                <div id="save-status" class="save-status">Сохранение результата...</div>
+                
+                <button id="share-btn" class="btn-primary" style="margin-top: 15px;">Поделиться результатом</button>
+                <button onclick="location.reload()" class="btn-secondary">Пройти тест заново</button>
+
+                <!-- Перелинковка на 3 других теста -->
+                <div class="related-tests">
+                    <h3>Пройдите другие наши тесты:</h3>
+                    <div class="related-list">
+                        <a href="test-2.html" class="related-link">→ Тест №2: Загадки мировой истории</a>
+                        <a href="../index.html" class="related-link">→ Тест №3: Космос и Вселенная</a>
+                        <a href="../index.html" class="related-link">→ Тест №4: Шедевры литературы</a>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 2 нижних рекламных блока с ленивой загрузкой (Lazy Load) -->
+            <div id="footer-ads-wrapper" class="footer-ads">
+                <div id="ad-footer-1" class="ad-container">Реклама загрузится при прокрутке...</div>
+                <div id="ad-footer-2" class="ad-container">Реклама загрузится при прокрутке...</div>
+            </div>
+        </main>
+    </div>
+
+    <!-- Вопросы теста -->
+    <script>
+        const QUIZ_DATA = [
+            {
+                question: "Какая река является самой длинной в мире?",
+                options: ["Амазонка", "Нил", "Янцзы", "Миссисипи"],
+                correct: 0
+            },
+            {
+                question: "Столицей какого государства является город Канберра?",
+                options: ["Канада", "Новая Зеландия", "Австралия", "ЮАР"],
+                correct: 2
+            },
+            {
+                question: "Какое озеро является самым глубоким на планете?",
+                options: ["Каспийское море", "Виктория", "Танганьика", "Байкал"],
+                correct: 3
+            }
+        ];
+    </script>
+
+    <script src="../quiz-engine.js"></script>
+</body>
+</html>
