@@ -5,7 +5,7 @@ document.addEventListener("DOMContentLoaded", () => {
     }
 
     // Ссылка на ваш веб-скрипт Google Таблицы:
-    const GOOGLE_SCRIPT_URL = "https://script.google.com/macros/s/AKfycbyak2AeD15eNLF_m-LhjENDOxStgt088gbiUmJ3ZrT3t0-d3k2_ehSmFsDEjU03fWXz/exec";
+    const GOOGLE_SCRIPT_URL = "https://google.com";
 
     let currentQuestionIndex = 0;
     let score = 0;
@@ -14,7 +14,7 @@ document.addEventListener("DOMContentLoaded", () => {
     // Таймеры для защиты от частого обновления рекламы (15 сек)
     let lastMainAdRefreshTime = 0;
     let lastFooterAdRefreshTime = 0;
-    let footerAdsInViewport = false;
+    let footerAdsInViewport = false; // Видит ли пользователь сейчас низ страницы
     const AD_COOLDOWN_MS = 15000;
 
     // Элементы интерфейса
@@ -66,6 +66,7 @@ document.addEventListener("DOMContentLoaded", () => {
         renderAdSlot("ad-top", "R-A-XXXXXX-1");
         renderAdSlot("ad-bottom", "R-A-XXXXXX-2");
 
+        // Если пользователь в этот момент смотрит на нижние баннеры — обновим и их
         if (footerAdsInViewport) {
             refreshFooterAds(force);
         }
@@ -90,11 +91,12 @@ document.addEventListener("DOMContentLoaded", () => {
             entries.forEach(entry => {
                 footerAdsInViewport = entry.isIntersecting;
                 if (entry.isIntersecting) {
+                    // Загружаем рекламу только когда пользователь доскроллил до конца
                     refreshFooterAds(lastFooterAdRefreshTime === 0);
                 }
             });
         }, {
-            rootMargin: "100px"
+            rootMargin: "100px" // Начать загрузку за 100px до появления в кадре
         });
         observer.observe(footerAdsWrapper);
     }
@@ -164,9 +166,9 @@ document.addEventListener("DOMContentLoaded", () => {
         }
     });
 
-    // 9. Отправка результатов в Google Таблицу
+    // 9. Отправка результатов в Google Таблицу (исправленный формат)
     function sendResultsToGoogle() {
-        if (!GOOGLE_SCRIPT_URL) {
+        if (!GOOGLE_SCRIPT_URL || GOOGLE_SCRIPT_URL.includes("ВАШ_ИДЕНТИФИКАТОР")) {
             saveStatusEl.textContent = "Результаты не отправлены (не указана ссылка Google Script).";
             return;
         }
@@ -181,7 +183,7 @@ document.addEventListener("DOMContentLoaded", () => {
             method: "POST",
             mode: "no-cors",
             headers: {
-                "Content-Type": "application/json"
+                "Content-Type": "text/plain;charset=utf-8"
             },
             body: JSON.stringify(payload)
         })
