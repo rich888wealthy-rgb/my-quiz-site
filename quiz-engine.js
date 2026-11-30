@@ -1,97 +1,228 @@
-let currentQuestion = 0;
-let score = 0;
-let lastAdRefresh = Date.now();
-const AD_COOLDOWN_MS = 15000; // Защита: не обновлять баннеры чаще, чем раз в 15 секунд
-
-const quizContainer = document.getElementById('quiz-content');
-
-function refreshAds() {
-    const now = Date.now();
-    if (now - lastAdRefresh < AD_COOLDOWN_MS) {
-        return; // Слишком быстрый клик, пропускаем обновление рекламы
-    }
-    lastAdRefresh = now;
-
-    const topAd = document.getElementById('ad-top');
-    const bottomAd = document.getElementById('ad-bottom');
-
-    if (topAd) {
-        topAd.innerHTML = 'Рекламный блок 1 (обновлен)';
-        // СЮДА ПОЗЖЕ ВСТАВИТЕ КОД ВЫЗОВА БЛОКА РСЯ №1:
-        // Ya.Context.AdvManager.render({ blockId: "R-A-XXXXXX-1", renderTo: "ad-top" });
+document.addEventListener("DOMContentLoaded", () => {
+    if (typeof QUIZ_DATA === "undefined" || !Array.isArray(QUIZ_DATA)) {
+        console.error("Массив QUIZ_DATA не найден на странице!");
+        return;
     }
 
-    if (bottomAd) {
-        bottomAd.innerHTML = 'Рекламный блок 2 (обновлен)';
-        // СЮДА ПОЗЖЕ ВСТАВИТЕ КОД ВЫЗОВА БЛОКА РСЯ №2:
-        // Ya.Context.AdvManager.render({ blockId: "R-A-XXXXXX-2", renderTo: "ad-bottom" });
+    // https://script.google.com/macros/s/AKfycbyak2AeD15eNLF_m-LhjENDOxStgt088gbiUmJ3ZrT3t0-d3k2_ehSmFsDEjU03fWXz/exec
+    const GOOGLE_SCRIPT_URL = "https://google.com";
+
+    let currentQuestionIndex = 0;
+    let score = 0;
+    let studentInfo = "";
+    
+    // Таймеры для защиты от частого обновления рекламы (15 сек)
+    let lastMainAdRefreshTime = 0;
+    let lastFooterAdRefreshTime = 0;
+    let footerAdsInViewport = false; // Видит ли пользователь сейчас низ страницы
+    const AD_COOLDOWN_MS = 15000;
+
+    // Элементы интерфейса
+    const startBox = document.getElementById("start-box");
+    const studentInput = document.getElementById("student-input");
+    const inputError = document.getElementById("input-error");
+    const startBtn = document.getElementById("start-btn");
+
+    const quizBox = document.getElementById("quiz-box");
+    const resultBox = document.getElementById("result-box");
+    const progressEl = document.getElementById("progress");
+    const questionEl = document.getElementById("question-text");
+    const optionsEl = document.getElementById("options-container");
+    const nextBtn = document.getElementById("next-btn");
+    const scoreTextEl = document.getElementById("score-text");
+    const saveStatusEl = document.getElementById("save-status");
+    const shareBtn = document.getElementById("share-btn");
+
+    // 1. Рендер конкретных рекламных блоков
+    function renderAdSlot(containerId, blockIdPlaceholder) {
+        const container = document.getElementById(containerId);
+        if (!container) return;
+        
+        container.innerHTML = "";
+        
+        /* =================================================================
+           МЕСТО ДЛЯ ВСТАВКИ КОДА РСЯ ДЛЯ КОНКРЕТНОГО БЛОКА:
+           
+           window.yaContextCb.push(() => {
+               Ya.Context.AdvManager.render({
+                   "blockId": blockIdPlaceholder, // Замените на реальный ID блока РСЯ
+                   "renderTo": containerId
+               });
+           });
+        ================================================================= */
+
+        // Временная заглушка (удалить после подключения РСЯ)
+        container.innerHTML = `<span>Реклама #${containerId} (${new Date().toLocaleTimeString()})</span>`;
     }
-}
 
-function renderQuestion() {
-    const q = quizData[currentQuestion];
-    let optionsHtml = '';
+    // 2. Обновление верхнего и среднего баннеров (#ad-top и #ad-bottom)
+    function refreshAds(force = false) {
+        const now = Date.now();
+        if (!force && (now - lastMainAdRefreshTime < AD_COOLDOWN_MS)) {
+            return;
+        }
+        lastMainAdRefreshTime = now;
 
-    q.options.forEach((opt, index) => {
-        optionsHtml += `<button class="option-btn" onclick="checkAnswer(${index}, this)">${opt}</button>`;
+        renderAdSlot("ad-top", "R-A-XXXXXX-1");
+        renderAdSlot("ad-bottom", "R-A-XXXXXX-2");
+
+        // Если пользователь в этот момент смотрит на нижние баннеры — обновим и их
+        if (footerAdsInViewport) {
+            refreshFooterAds(force);
+        }
+    }
+
+    // 3. Обновление нижних баннеров (#ad-footer-1 и #ad-footer-2)
+    function refreshFooterAds(force = false) {
+        const now = Date.now();
+        if (!force && (now - lastFooterAdRefreshTime < AD_COOLDOWN_MS)) {
+            return;
+        }
+        lastFooterAdRefreshTime = now;
+
+        renderAdSlot("ad-footer-1", "R-A-XXXXXX-3");
+        renderAdSlot("ad-footer-2", "R-A-XXXXXX-4");
+    }
+
+    // 4. Настройка Lazy Load (ленивой загрузки) для нижних баннеров
+    const footerAdsWrapper = document.getElementById("footer-ads-wrapper");
+    if (footerAdsWrapper && "IntersectionObserver" in window) {
+        const observer = new IntersectionObserver((entries) => {
+            entries.forEach(entry => {
+                footerAdsInViewport = entry.isIntersecting;
+                if (entry.isIntersecting) {
+                    // Загружаем рекламу только когда пользователь доскроллил до конца
+                    refreshFooterAds(lastFooterAdRefreshTime === 0);
+                }
+            });
+        }, {
+            rootMargin: "100px" // Начать загрузку за 100px до появления в кадре
+        });
+        observer.observe(footerAdsWrapper);
+    }
+
+    // 5. Обработка старта теста (проверка ФИО и класса)
+    startBtn.addEventListener("click", () => {
+        const val = studentInput.value.trim();
+        if (val.length < 4) {
+            inputError.classList.remove("hidden");
+            studentInput.focus();
+            return;
+        }
+        inputError.classList.add("hidden");
+        studentInfo = val;
+
+        startBox.classList.add("hidden");
+        quizBox.classList.remove("hidden");
+        renderQuestion();
+        refreshAds();
     });
 
-    quizContainer.innerHTML = `
-        <div class="progress">Вопрос ${currentQuestion + 1} из ${quizData.length}</div>
-        <div class="question-text">${q.question}</div>
-        <div class="options" id="options-list">${optionsHtml}</div>
-        <div class="explanation" id="explanation">${q.explanation}</div>
-    `;
+    // 6. Отрисовка вопроса
+    function renderQuestion() {
+        const currentQ = QUIZ_DATA[currentQuestionIndex];
+        
+        progressEl.textContent = `Вопрос ${currentQuestionIndex + 1} из ${QUIZ_DATA.length}`;
+        questionEl.textContent = currentQ.question;
+        optionsEl.innerHTML = "";
+        nextBtn.classList.add("hidden");
 
-    document.getElementById('next-btn').style.display = 'none';
-}
-
-function checkAnswer(selectedIndex, btnElement) {
-    const q = quizData[currentQuestion];
-    const buttons = document.querySelectorAll('.option-btn');
-    
-    buttons.forEach(btn => btn.disabled = true);
-
-    if (selectedIndex === q.correct) {
-        btnElement.classList.add('correct');
-        score++;
-    } else {
-        btnElement.classList.add('wrong');
-        buttons[q.correct].classList.add('correct');
+        currentQ.options.forEach((optionText, index) => {
+            const btn = document.createElement("button");
+            btn.className = "option-btn";
+            btn.textContent = optionText;
+            btn.addEventListener("click", () => handleAnswer(index, btn));
+            optionsEl.appendChild(btn);
+        });
     }
 
-    document.getElementById('explanation').style.display = 'block';
-    const nextBtn = document.getElementById('next-btn');
-    nextBtn.style.display = 'block';
-    nextBtn.textContent = (currentQuestion + 1 < quizData.length) ? 'Следующий вопрос' : 'Узнать результат';
-}
+    // 7. Проверка ответа
+    function handleAnswer(selectedIndex, selectedBtn) {
+        const currentQ = QUIZ_DATA[currentQuestionIndex];
+        const allButtons = optionsEl.querySelectorAll(".option-btn");
 
-function nextStep() {
-    currentQuestion++;
-    refreshAds(); // Обновляем баннеры при переходе к следующему экрану
+        allButtons.forEach(btn => btn.disabled = true);
 
-    if (currentQuestion < quizData.length) {
-        renderQuestion();
-    } else {
-        showResult();
+        if (selectedIndex === currentQ.correct) {
+            selectedBtn.classList.add("correct");
+            score++;
+        } else {
+            selectedBtn.classList.add("wrong");
+            allButtons[currentQ.correct].classList.add("correct");
+        }
+
+        nextBtn.classList.remove("hidden");
     }
-}
 
-function showResult() {
-    // СЮДА ПОЗЖЕ МОЖНО ДОБАВИТЬ ВЫЗОВ ПОЛНОЭКРАННОГО БАННЕРА РСЯ (Fullscreen)
-    document.getElementById('next-btn').style.display = 'none';
-    quizContainer.innerHTML = `
-        <h2>Тест завершен!</h2>
-        <p style="font-size: 20px; margin: 16px 0;">Ваш результат: <strong>${score} из ${quizData.length}</strong></p>
-        <button class="btn-primary" onclick="copyLink()">Поделиться тестом с друзьями</button>
-        <a href="/index.html" class="btn-primary" style="background: #555; margin-top: 10px;">Выбрать другой тест</a>
-    `;
-}
+    // 8. Кнопка "Следующий вопрос"
+    nextBtn.addEventListener("click", () => {
+        currentQuestionIndex++;
 
-function copyLink() {
-    navigator.clipboard.writeText(window.location.href);
-    alert('Ссылка на тест скопирована!');
-}
+        if (currentQuestionIndex < QUIZ_DATA.length) {
+            renderQuestion();
+            refreshAds();
+        } else {
+            showResults();
+        }
+    });
 
-// Запуск первого вопроса при загрузке страницы
-renderQuestion();
+    // 9. Отправка результатов в Google Таблицу
+    function sendResultsToGoogle() {
+        if (!GOOGLE_SCRIPT_URL || GOOGLE_SCRIPT_URL.includes("ВАШ_ИДЕНТИФИКАТОР")) {
+            saveStatusEl.textContent = "Результаты не отправлены (не указана ссылка Google Script).";
+            return;
+        }
+
+        const payload = {
+            student: studentInfo,
+            quizTitle: document.querySelector("h1")?.textContent || document.title,
+            score: `${score} из ${QUIZ_DATA.length}`
+        };
+
+        fetch(GOOGLE_SCRIPT_URL, {
+            method: "POST",
+            mode: "no-cors", // Позволяет отправлять данные в Google Script без ошибок CORS
+            headers: {
+                "Content-Type": "application/json"
+            },
+            body: JSON.stringify(payload)
+        })
+        .then(() => {
+            saveStatusEl.textContent = "✓ Результат успешно сохранен в ведомости учителя!";
+            saveStatusEl.style.backgroundColor = "#d4edda";
+            saveStatusEl.style.color = "#155724";
+        })
+        .catch(() => {
+            saveStatusEl.textContent = "Ошибка при отправке результата. Покажите экран учителю.";
+            saveStatusEl.style.backgroundColor = "#f8d7da";
+            saveStatusEl.style.color = "#721c24";
+        });
+    }
+
+    // 10. Финальный экран
+    function showResults() {
+        quizBox.classList.add("hidden");
+        resultBox.classList.remove("hidden");
+        scoreTextEl.textContent = `${studentInfo}, ваш результат: ${score} из ${QUIZ_DATA.length}!`;
+        
+        refreshAds();
+        sendResultsToGoogle();
+    }
+
+    // Кнопка "Поделиться"
+    if (shareBtn) {
+        shareBtn.addEventListener("click", () => {
+            const shareUrl = window.location.href;
+            navigator.clipboard.writeText(shareUrl).then(() => {
+                const originalText = shareBtn.textContent;
+                shareBtn.textContent = "Ссылка скопирована!";
+                setTimeout(() => shareBtn.textContent = originalText, 2500);
+            }).catch(() => {
+                alert("Скопируйте ссылку: " + shareUrl);
+            });
+        });
+    }
+
+    // Загружаем верхние баннеры при открытии страницы
+    refreshAds(true);
+});
