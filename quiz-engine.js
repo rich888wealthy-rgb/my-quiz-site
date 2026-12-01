@@ -168,10 +168,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
     // 9. Отправка результатов в Google Таблицу (исправленный формат)
     function sendResultsToGoogle() {
-        if (!GOOGLE_SCRIPT_URL || GOOGLE_SCRIPT_URL.includes("ВАШ_ИДЕНТИФИКАТОР")) {
-            saveStatusEl.textContent = "Результаты не отправлены (не указана ссылка Google Script).";
-            return;
-        }
+        const scriptUrl = "https://script.google.com/macros/s/AKfycbyak2AeD15eNLF_m-LhjENDOxStgt088gbiUmJ3ZrT3t0-d3k2_ehSmFsDEjU03fWXz/exec";
 
         const payload = {
             student: studentInfo,
