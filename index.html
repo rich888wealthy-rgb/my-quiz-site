@@ -3,30 +3,204 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Онлайн-тесты и викторины — Проверь свои знания</title>
-    <meta name="description" content="Бесплатные онлайн-тесты по истории, географии и эрудиции для школьников.">
-    <link rel="stylesheet" href="style.css">
+    <title>Каталог онлайн-тестов и викторин</title>
+    <style>
+        * {
+            box-sizing: border-box;
+        }
+        body {
+            font-family: system-ui, -apple-system, sans-serif;
+            background: #f4f6f9;
+            margin: 0;
+            padding: 20px;
+            color: #222;
+            display: flex;
+            flex-direction: column;
+            min-height: 100vh;
+        }
+        .container {
+            max-width: 1440px;
+            width: 100%;
+            margin: 0 auto;
+            flex: 1;
+        }
+        .header-bar {
+            display: flex;
+            flex-wrap: wrap;
+            justify-content: space-between;
+            align-items: center;
+            gap: 12px;
+            margin-bottom: 20px;
+        }
+        h1 {
+            margin: 0;
+            font-size: 24px;
+        }
+        .search-input {
+            padding: 10px 14px;
+            width: 100%;
+            max-width: 320px;
+            font-size: 14px;
+            border: 1px solid #d1d5db;
+            border-radius: 8px;
+            background: #fff;
+            outline: none;
+            transition: border-color 0.15s ease;
+        }
+        .search-input:focus {
+            border-color: #2563eb;
+        }
+        /* Сетка на 7–8 карточек в ряд на широких экранах */
+        .grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(160px, 1fr));
+            gap: 12px;
+        }
+        .card {
+            background: #fff;
+            padding: 14px;
+            border-radius: 10px;
+            box-shadow: 0 2px 6px rgba(0, 0, 0, 0.06);
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+            transition: transform 0.15s ease, box-shadow 0.15s ease;
+        }
+        .card:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
+        }
+        .badge {
+            display: inline-block;
+            align-self: flex-start;
+            font-size: 11px;
+            background: #eff6ff;
+            color: #2563eb;
+            padding: 3px 7px;
+            border-radius: 5px;
+            font-weight: 600;
+            margin-bottom: 8px;
+        }
+        .card h3 {
+            margin: 0 0 6px 0;
+            font-size: 14px;
+            line-height: 1.3;
+        }
+        .card p {
+            margin: 0 0 10px 0;
+            font-size: 12px;
+            color: #555;
+            line-height: 1.35;
+            display: -webkit-box;
+            -webkit-line-clamp: 3;
+            -webkit-box-orient: vertical;
+            overflow: hidden;
+        }
+        .card-footer {
+            margin-top: auto;
+        }
+        .meta {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 6px;
+            font-size: 11px;
+            color: #6b7280;
+            margin-bottom: 8px;
+        }
+        .btn {
+            display: block;
+            width: 100%;
+            text-align: center;
+            padding: 8px 10px;
+            background: #2563eb;
+            color: #fff;
+            text-decoration: none;
+            border-radius: 6px;
+            font-size: 13px;
+            font-weight: 600;
+            transition: background 0.15s ease;
+        }
+        .btn:hover {
+            background: #1d4ed8;
+        }
+        footer {
+            max-width: 1440px;
+            width: 100%;
+            margin: 30px auto 0 auto;
+            padding-top: 15px;
+            border-top: 1px solid #e5e7eb;
+            font-size: 12px;
+            color: #6b7280;
+            text-align: center;
+        }
+        footer a {
+            color: #2563eb;
+            text-decoration: none;
+        }
+    </style>
 </head>
 <body>
-    <div class="container">
-        <header>
-            <a href="index.html">🦉 Умные Тесты</a>
-        </header>
 
-        <main>
-            <h1>Выберите тест для прохождения</h1>
-            <div class="quiz-list">
-                <a href="tests/test-1.html" class="quiz-card">
-                    <h3>Тест №1: Герои Ржевской битвы №1</h3>
-                    <p>Увлекательные вопросы о странах, столицах и реках мира.</p>
-                </a>
-
-                <a href="tests/test-2.html" class="quiz-card">
-                    <h3>Тест №2: Герои Ржевской битвы (4 класс)</h3>
-                    <p>15 вопросов о событиях, полководцах и подвигах героев сражений подо Ржевом.</p>
-                </a>
-            </div>
-        </main>
+<div class="container">
+    <div class="header-bar">
+        <h1>Выберите тест или викторину</h1>
+        <input type="text" id="searchInput" class="search-input" placeholder="Поиск по названию или теме...">
     </div>
+    <div class="grid" id="catalog"></div>
+</div>
+
+<footer>
+    <a href="privacy.html">Политика конфиденциальности</a>
+</footer>
+
+<script src="catalog.js"></script>
+<script>
+    const catalogContainer = document.getElementById('catalog');
+    const searchInput = document.getElementById('searchInput');
+
+    function renderCatalog(filterText = '') {
+        if (typeof quizzesCatalog === 'undefined' || !Array.isArray(quizzesCatalog)) {
+            catalogContainer.innerHTML = '<p>Список тестов не загружен. Проверьте файл catalog.js.</p>';
+            return;
+        }
+
+        const query = filterText.trim().toLowerCase();
+        const filtered = quizzesCatalog.filter(quiz => {
+            const title = (quiz.title || '').toLowerCase();
+            const desc = (quiz.description || '').toLowerCase();
+            const cat = (quiz.category || '').toLowerCase();
+            return title.includes(query) || desc.includes(query) || cat.includes(query);
+        });
+
+        if (filtered.length === 0) {
+            catalogContainer.innerHTML = '<p style="color:#666;">По вашему запросу ничего не найдено.</p>';
+            return;
+        }
+
+        catalogContainer.innerHTML = filtered.map(quiz => {
+            const categoryHtml = quiz.category ? `<span class="badge">${quiz.category}</span>` : '';
+            const countHtml = quiz.count ? `<span>📝 ${quiz.count} вопр.</span>` : '';
+            const timeHtml = quiz.time ? `<span>⏱ ${quiz.time}</span>` : '';
+
+            return `
+                <div class="card">
+                    <div>
+                        ${categoryHtml}
+                        <h3>${quiz.title}</h3>
+                        <p>${quiz.description || ''}</p>
+                    </div>
+                    <div class="card-footer">
+                        <div class="meta">${countHtml}${timeHtml}</div>
+                        <a href="quiz.html?test=${quiz.id}&step=start" class="btn">Начать</a>
+                    </div>
+                </div>
+            `;
+        }).join('');
+    }
+
+    searchInput.addEventListener('input', (e) => renderCatalog(e.target.value));
+    renderCatalog();
+</script>
+
 </body>
 </html>
