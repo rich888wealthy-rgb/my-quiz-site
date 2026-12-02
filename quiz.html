@@ -1,0 +1,273 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Прохождение теста</title>
+    <script>
+        window.MathJax = { tex: { inlineMath: [['\\(', '\\)']], displayMath: [['$$', '$$']] } };
+    </script>
+    <script id="MathJax-script" async src="https://jsdelivr.net"></script>
+    <style>
+        * { box-sizing: border-box; }
+        body { font-family: system-ui, -apple-system, sans-serif; background: #f4f6f9; margin: 0; padding: 12px; color: #222; }
+        .wrapper { max-width: 760px; margin: 0 auto; background: #fff; padding: 20px; border-radius: 12px; box-shadow: 0 2px 10px rgba(0,0,0,0.05); }
+        .top-bar { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; font-size: 14px; }
+        .top-bar a { color: #2563eb; text-decoration: none; }
+        .timer { font-weight: bold; color: #dc2626; background: #fef2f2; padding: 4px 10px; border-radius: 6px; }
+        
+        /* Рекламные блоки РСЯ */
+        .ad-slot { background: #f8f9fa; border: 1px dashed #ced4da; min-height: 90px; display: flex; align-items: center; justify-content: center; margin: 14px 0; color: #868e96; font-size: 13px; border-radius: 6px; }
+        
+        .q-meta { color: #666; font-size: 13px; margin-bottom: 6px; }
+        .q-text { font-size: 18px; margin: 0 0 14px 0; line-height: 1.4; }
+        .q-img { max-width: 100%; max-height: 280px; border-radius: 8px; margin-bottom: 14px; display: block; }
+        
+        /* Варианты ответа */
+        .option-label { display: flex; align-items: center; padding: 12px 14px; margin: 8px 0; border: 2px solid #e5e7eb; border-radius: 8px; cursor: pointer; transition: 0.15s; }
+        .option-label:hover { border-color: #93c5fd; background: #eff6ff; }
+        .option-label input { margin-right: 12px; transform: scale(1.2); }
+        
+        /* Поле ввода числа/дроби */
+        .text-input { width: 100%; padding: 12px 14px; font-size: 16px; border: 2px solid #d1d5db; border-radius: 8px; margin-bottom: 12px; }
+        .text-input:focus { outline: none; border-color: #2563eb; }
+        
+        .btn-next { display: block; width: 100%; padding: 14px; background: #2563eb; color: #fff; border: none; border-radius: 8px; font-size: 16px; font-weight: 600; cursor: pointer; margin-top: 12px; text-align: center; text-decoration: none; }
+        .btn-next:hover { background: #1d4ed8; }
+        
+        /* Компактный разбор в конце теста */
+        .review-list { margin-top: 18px; border-top: 1px solid #e5e7eb; padding-top: 12px; }
+        .review-item { font-size: 13px; padding: 8px 10px; border-radius: 6px; margin-bottom: 6px; line-height: 1.35; }
+        .review-ok { background: #f0fdf4; border-left: 3px solid #16a34a; }
+        .review-err { background: #fef2f2; border-left: 3px solid #dc2626; }
+        .consent { font-size: 12px; color: #555; display: flex; align-items: flex-start; gap: 8px; margin: 10px 0 14px 0; }
+    </style>
+</head>
+<body>
+
+<div class="wrapper">
+    <div class="top-bar">
+        <a href="index.html">← Все тесты</a>
+        <div id="timerDisplay" class="timer" style="display:none;"></div>
+    </div>
+
+    <!-- РЕКЛАМНЫЙ БЛОК №1 (До вопроса) -->
+    <div class="ad-slot" id="yandex_rtb_R-A-XXXXXX-1">Рекламный блок РСЯ №1 (верхний)</div>
+
+    <!-- Основной контейнер вопроса / старта / финала -->
+    <div id="app">Загрузка теста...</div>
+
+    <!-- 3 РЕКЛАМНЫХ БЛОКА (После кнопки "Далее") -->
+    <div class="ad-slot" id="yandex_rtb_R-A-XXXXXX-2">Рекламный блок РСЯ №2</div>
+    <div class="ad-slot" id="yandex_rtb_R-A-XXXXXX-3">Рекламный блок РСЯ №3</div>
+    <div class="ad-slot" id="yandex_rtb_R-A-XXXXXX-4">Рекламный блок РСЯ №4</div>
+</div>
+
+<script>
+    const YANDEX_FUNCTION_URL = 'https://yandexcloud.net';
+
+    const params = new URLSearchParams(window.location.search);
+    const testId = params.get('test');
+    const step = params.get('step') || 'start';
+    const qIndex = parseInt(params.get('q')) || 0;
+    const app = document.getElementById('app');
+
+    if (!testId) {
+        app.innerHTML = '<p>Тест не выбран. <a href="index.html">Вернуться в каталог</a></p>';
+    } else {
+        fetch(`quizzes/${testId}.json`)
+            .then(r => { if (!r.ok) throw new Error(); return r.json(); })
+            .then(quiz => initEngine(quiz))
+            .catch(() => { app.innerHTML = '<p>Ошибка загрузки теста. Проверьте файл в папке quizzes/.</p>'; });
+    }
+
+    function normalizeAnswer(val) {
+        return String(val).trim().toLowerCase().replace(',', '.').replace(/\s+/g, '');
+    }
+
+    function formatTime(sec) {
+        const m = Math.floor(sec / 60);
+        const s = sec % 60;
+        return `${m}:${s < 10 ? '0' : ''}${s}`;
+    }
+
+    function initEngine(quiz) {
+        document.title = quiz.title;
+        const stateKey = `quiz_state_${testId}`;
+        let state = JSON.parse(sessionStorage.getItem(stateKey) || 'null');
+
+        // 1. ЭКРАН СТАРТА
+        if (step === 'start' || !state) {
+            app.innerHTML = `
+                <h2>${quiz.title}</h2>
+                <p style="color:#555; font-size:14px;">
+                    Вопросов: <strong>${quiz.limitQuestions > 0 ? Math.min(quiz.limitQuestions, quiz.questions.length) : quiz.questions.length}</strong>
+                    ${quiz.timeLimit > 0 ? ` • Время: <strong>${formatTime(quiz.timeLimit)}</strong>` : ''}
+                </p>
+                <label style="display:block; font-size:14px; font-weight:600; margin-bottom:6px;">Другое (необязательно):</label>
+                <input type="text" id="extraInfo" class="text-input" placeholder="Укажите класс, группу, код или комментарий...">
+                <label class="consent">
+                    <input type="checkbox" id="consentCheck" checked>
+                    <span>Согласен на обработку введенных данных для фиксации результата тестирования</span>
+                </label>
+                <button class="btn-next" id="startBtn">Начать тест</button>
+            `;
+
+            document.getElementById('startBtn').onclick = () => {
+                const extra = document.getElementById('extraInfo').value.trim();
+                if (extra && !document.getElementById('consentCheck').checked) {
+                    alert('Пожалуйста, поставьте галочку согласия или оставьте поле «Другое» пустым.');
+                    return;
+                }
+
+                let qList = [...quiz.questions];
+                if (quiz.limitQuestions > 0 && quiz.limitQuestions < qList.length) {
+                    qList.sort(() => Math.random() - 0.5);
+                    qList = qList.slice(0, quiz.limitQuestions);
+                }
+
+                state = {
+                    extraInfo: extra,
+                    startTime: Date.now(),
+                    endTime: quiz.timeLimit > 0 ? Date.now() + quiz.timeLimit * 1000 : null,
+                    questions: qList,
+                    answers: [],
+                    sent: false
+                };
+                sessionStorage.setItem(stateKey, JSON.stringify(state));
+                location.href = `quiz.html?test=${testId}&step=q&q=0`;
+            };
+            return;
+        }
+
+        // ЗАПУСК ТАЙМЕРА
+        if (state.endTime && step === 'q') {
+            const timerEl = document.getElementById('timerDisplay');
+            timerEl.style.display = 'block';
+            const tick = () => {
+                const left = Math.max(0, Math.floor((state.endTime - Date.now()) / 1000));
+                timerEl.textContent = `⏱ ${formatTime(left)}`;
+                if (left <= 0) {
+                    location.href = `quiz.html?test=${testId}&step=result`;
+                }
+            };
+            tick();
+            setInterval(tick, 1000);
+        }
+
+        // 2. ЭКРАН ВОПРОСА
+        if (step === 'q' && qIndex < state.questions.length) {
+            const current = state.questions[qIndex];
+            let html = `<div class="q-meta">${quiz.title} • Вопрос ${qIndex + 1} из ${state.questions.length}</div>`;
+            html += `<div class="q-text">${current.q}</div>`;
+            if (current.image) {
+                html += `<img src="${current.image}" class="q-img" alt="Иллюстрация к вопросу">`;
+            }
+
+            if (current.type === 'input') {
+                html += `<input type="text" id="userAnswerInput" class="text-input" placeholder="Введите число или дробь (например: 5, 0.75 или 3/4)" autocomplete="off">`;
+            } else {
+                current.options.forEach((opt, idx) => {
+                    html += `
+                        <label class="option-label">
+                            <input type="radio" name="opt" value="${idx}">
+                            <span>${opt}</span>
+                        </label>
+                    `;
+                });
+            }
+
+            html += `<button class="btn-next" id="nextBtn">Далее →</button>`;
+            app.innerHTML = html;
+
+            document.getElementById('nextBtn').onclick = () => {
+                let userText = 'Нет ответа';
+                let correctText = '';
+                let isCorrect = false;
+
+                if (current.type === 'input') {
+                    const inp = document.getElementById('userAnswerInput').value.trim();
+                    if (!inp) { alert('Введите ответ перед переходом далее.'); return; }
+                    userText = inp;
+                    const validArr = Array.isArray(current.correct) ? current.correct : [current.correct];
+                    correctText = validArr[0];
+                    isCorrect = validArr.some(v => normalizeAnswer(v) === normalizeAnswer(inp));
+                } else {
+                    const selected = document.querySelector('input[name="opt"]:checked');
+                    if (!selected) { alert('Выберите один из вариантов ответа.'); return; }
+                    const idx = parseInt(selected.value);
+                    userText = current.options[idx];
+                    correctText = current.options[current.correct];
+                    isCorrect = (idx === current.correct);
+                }
+
+                state.answers[qIndex] = {
+                    q: current.q,
+                    userText: userText,
+                    correctText: correctText,
+                    isCorrect: isCorrect
+                };
+                sessionStorage.setItem(stateKey, JSON.stringify(state));
+
+                if (qIndex + 1 < state.questions.length) {
+                    location.href = `quiz.html?test=${testId}&step=q&q=${qIndex + 1}`;
+                } else {
+                    location.href = `quiz.html?test=${testId}&step=result`;
+                }
+            };
+        } 
+        // 3. ЭКРАН РЕЗУЛЬТАТОВ + ОТПРАВКА В YANDEX CLOUD
+        else {
+            const total = state.questions.length;
+            const correctCount = state.answers.filter(a => a && a.isCorrect).length;
+            const percent = Math.round((correctCount / total) * 100);
+            const durationSec = Math.max(1, Math.round((Date.now() - state.startTime) / 1000));
+            const durationFormatted = formatTime(durationSec);
+
+            if (!state.sent) {
+                fetch(YANDEX_FUNCTION_URL, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        quizTitle: quiz.title,
+                        score: correctCount,
+                        total: total,
+                        percent: percent,
+                        duration: durationFormatted,
+                        extraInfo: state.extraInfo || '—'
+                    })
+                }).then(res => {
+                    if (res.ok) {
+                        state.sent = true;
+                        sessionStorage.setItem(stateKey, JSON.stringify(state));
+                    }
+                }).catch(() => {});
+            }
+
+            let reviewHtml = '<div class="review-list"><strong>Разбор ответов:</strong>';
+            state.questions.forEach((qObj, i) => {
+                const ans = state.answers[i];
+                if (!ans) {
+                    const rightOpt = qObj.type === 'input' ? (Array.isArray(qObj.correct) ? qObj.correct[0] : qObj.correct) : qObj.options[qObj.correct];
+                    reviewHtml += `<div class="review-item review-err"><strong>${i + 1}.</strong> ${qObj.q}<br>❌ Время вышло (без ответа) • ✅ Верно: <strong>${rightOpt}</strong></div>`;
+                } else if (ans.isCorrect) {
+                    reviewHtml += `<div class="review-item review-ok"><strong>${i + 1}.</strong> ${ans.q}<br>✅ Ваш ответ: <strong>${ans.userText}</strong></div>`;
+                } else {
+                    reviewHtml += `<div class="review-item review-err"><strong>${i + 1}.</strong> ${ans.q}<br>❌ Вы ответили: ${ans.userText} • ✅ Правильно: <strong>${ans.correctText}</strong></div>`;
+                }
+            });
+            reviewHtml += '</div>';
+
+            app.innerHTML = `
+                <h2>Тест завершен!</h2>
+                <p style="font-size:18px; margin:8px 0;">Результат: <strong>${correctCount} из ${total} (${percent}%)</strong></p>
+                <p style="font-size:13px; color:#666; margin:0 0 12px 0;">Время прохождения: ${durationFormatted} ${state.extraInfo ? `• Другое: ${state.extraInfo}` : ''}</p>
+                <a href="quiz.html?test=${testId}&step=start" class="btn-next">Пройти еще раз</a>
+                ${reviewHtml}
+            `;
+        }
+
+        if (window.MathJax && window.MathJax.typesetPromise) {
+            MathJax.typesetPromise();
+        }
+    }
