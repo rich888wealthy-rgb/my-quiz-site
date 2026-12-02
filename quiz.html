@@ -91,6 +91,16 @@
         return `${m}:${s < 10 ? '0' : ''}${s}`;
     }
 
+    // Надёжное перемешивание массива (алгоритм Фишера — Йетса)
+    function shuffleArray(arr) {
+        const copy = [...arr];
+        for (let i = copy.length - 1; i > 0; i--) {
+            const j = Math.floor(Math.random() * (i + 1));
+            [copy[i], copy[j]] = [copy[j], copy[i]];
+        }
+        return copy;
+    }
+
     function initEngine(quiz) {
         document.title = quiz.title;
         const stateKey = `quiz_state_${testId}`;
@@ -120,11 +130,28 @@
                     return;
                 }
 
-                let qList = [...quiz.questions];
+                // 1) Перемешиваем вопросы
+                let qList = shuffleArray(quiz.questions);
                 if (quiz.limitQuestions > 0 && quiz.limitQuestions < qList.length) {
-                    qList.sort(() => Math.random() - 0.5);
                     qList = qList.slice(0, quiz.limitQuestions);
                 }
+
+                // 2) Перемешиваем варианты ответов внутри каждого вопроса с выбором
+                qList = qList.map(qObj => {
+                    if (qObj.type !== 'input' && Array.isArray(qObj.options)) {
+                        const indexedOptions = qObj.options.map((text, i) => ({
+                            text: text,
+                            isRight: i === qObj.correct
+                        }));
+                        const shuffledOptions = shuffleArray(indexedOptions);
+                        return {
+                            ...qObj,
+                            options: shuffledOptions.map(o => o.text),
+                            correct: shuffledOptions.findIndex(o => o.isRight)
+                        };
+                    }
+                    return qObj;
+                });
 
                 state = {
                     extraInfo: extra,
